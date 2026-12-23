@@ -35,10 +35,11 @@ Search results list ongoing events first, followed by upcoming events and then p
 
 ## Create and edit events
 
-| Editor setting | How it works |
-| --- | --- |
-| Selection order | koyomi checks `VISUAL`, then `EDITOR`, and falls back to `vi`. |
-| Graphical editors | Use a command that waits for the file to close, such as `VISUAL="code --wait" ./koyomi`. |
+### Editor settings
+
+koyomi checks `VISUAL`, then `EDITOR`, and falls back to `vi`.
+
+For graphical editors, use a command that waits for the file to close. For example, to use VS Code, run `VISUAL="code --wait" ./koyomi`.
 
 ### Event fields
 
