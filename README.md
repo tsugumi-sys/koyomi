@@ -2,51 +2,20 @@
 
 koyomi is a terminal calendar for your primary Google Calendar. It shows one week at a time, from Sunday through Saturday. You can search the week, create and edit events in your preferred text editor, and delete events.
 
-Search results list ongoing events first, followed by upcoming events and then past events. Each group is sorted by start time. For recurring events, edits and deletions apply only to the selected occurrence.
+## How to Use
 
-See the [developer guide](docs/developers.md) to build and test koyomi locally.
-
-## Connect Google Calendar
-
-**We recommend [Personal mode](https://support.google.com/cloud/answer/15544987) for individual use.** Only the Google account that created the app can authorize it. Personal mode requires no OAuth app verification and avoids the seven-day authorization limit that applies to Calendar access in Testing.
-
-1. Sign in with the Google account you use for your calendar and open [Personal mode setup](https://console.cloud.google.com/auth/overview/personal). Create a project or select an existing Personal mode project. Google does not support converting an External or Internal project to Personal mode.
-2. Choose **Desktop app** and create an OAuth client. Select **Download JSON** before closing the dialog.
-3. Enable the [Google Calendar API](https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com) in the same project.
-
-Set `KOYOMI_GOOGLE_CREDENTIALS` to the path of the downloaded JSON file. Replace the example path with your own.
-
-```sh
-KOYOMI_GOOGLE_CREDENTIALS="$HOME/Downloads/credentials.json" ./koyomi auth google
-```
-
-If the environment variable is already set, run `./koyomi auth google`. When switching OAuth clients, point the variable to the new file and authenticate again.
-
-koyomi opens Google's sign-in page in your default browser. Grant access within five minutes. If the browser fails to launch, open the URL printed in the terminal on the same machine.
-
-### Credentials and permissions
-
-koyomi requests the [`calendar.events.owned` scope](https://developers.google.com/workspace/calendar/api/auth) and reads and writes events on your primary calendar only. No application configuration file is required.
-
-koyomi saves the OAuth client credentials and tokens in a plain-text file with owner-only permissions (`0600`). Keep both this file and the downloaded JSON private and out of version control.
-
-| Platform | Default session file |
-| --- | --- |
-| macOS | `~/Library/Application Support/koyomi/google.json` |
-| Linux | `~/.config/koyomi/google.json` |
-
-## Run
-
-After signing in, run `./koyomi`. The default time zone for viewing and editing events is `Asia/Tokyo`. Use `--timezone` to choose another time zone.
+First, [build koyomi locally](docs/developers.md) and [connect Google Calendar](docs/providers/google.md).
 
 ```sh
 ./koyomi
 ./koyomi --timezone America/New_York
 ```
 
+The default time zone for viewing and editing events is `Asia/Tokyo`. Use `--timezone` to choose another time zone.
+
 koyomi fetches the current week at startup and refreshes the displayed week every 10 seconds. It also fetches events immediately when you change weeks, save an event, or delete one.
 
-### Keyboard shortcuts
+## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
@@ -61,6 +30,8 @@ koyomi fetches the current week at startup and refreshes the displayed week ever
 | `d` twice | Delete the event from Google Calendar while viewing its details. |
 | `Esc` | Return to the week view from search or event details. |
 | `q` | Quit from the week view or event details. |
+
+Search results list ongoing events first, followed by upcoming events and then past events. Each group is sorted by start time. For recurring events, edits and deletions apply only to the selected occurrence.
 
 ## Create and edit events
 
