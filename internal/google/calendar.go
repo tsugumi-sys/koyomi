@@ -91,7 +91,7 @@ func (c *Calendar) Week(ctx context.Context, sunday time.Time) ([]calendar.Event
 	}
 }
 
-func (c *Calendar) Update(ctx context.Context, event calendar.Event) error {
+func eventBody(event calendar.Event) (io.Reader, error) {
 	when := func(t time.Time) instant {
 		if event.AllDay {
 			return instant{Date: t.Format(time.DateOnly)}
@@ -103,9 +103,33 @@ func (c *Calendar) Update(ctx context.Context, event calendar.Event) error {
 		Start: when(event.Start), End: when(event.End),
 	})
 	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(data), nil
+}
+
+func (c *Calendar) Create(ctx context.Context, event calendar.Event) (calendar.Event, error) {
+	body, err := eventBody(event)
+	if err != nil {
+		return calendar.Event{}, err
+	}
+	var result struct{ ID, ETag string }
+	if err := c.request(ctx, http.MethodPost, c.endpoint+"?fields=id,etag", "", body, &result); err != nil {
+		return calendar.Event{}, err
+	}
+	if result.ID == "" {
+		return calendar.Event{}, errors.New("Google returned no event ID. Press r to refresh.")
+	}
+	event.ID, event.ETag = result.ID, result.ETag
+	return event, nil
+}
+
+func (c *Calendar) Update(ctx context.Context, event calendar.Event) error {
+	body, err := eventBody(event)
+	if err != nil {
 		return err
 	}
-	return c.request(ctx, http.MethodPatch, c.endpoint+"/"+url.PathEscape(event.ID), event.ETag, bytes.NewReader(data), nil)
+	return c.request(ctx, http.MethodPatch, c.endpoint+"/"+url.PathEscape(event.ID), event.ETag, body, nil)
 }
 
 func (c *Calendar) Delete(ctx context.Context, event calendar.Event) error {

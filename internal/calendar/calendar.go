@@ -17,6 +17,7 @@ type Event struct {
 
 type Provider interface {
 	Week(ctx context.Context, sunday time.Time) ([]Event, error)
+	Create(ctx context.Context, event Event) (Event, error)
 	Update(ctx context.Context, event Event) error
 	Delete(ctx context.Context, event Event) error
 }

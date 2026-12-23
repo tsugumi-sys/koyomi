@@ -34,6 +34,24 @@ func TestMarkdown(t *testing.T) {
 	}
 }
 
+func TestNewEventAtEndOfDay(t *testing.T) {
+	cursor := calendar.CursorAt(time.Date(2026, 12, 31, 23, 15, 0, 0, time.FixedZone("JST", 9*3600)))
+	draft, ok := cursor.NewEvent()
+	if !ok {
+		t.Fatal("no draft for the last hour")
+	}
+	text := format(draft)
+	if !strings.Contains(text, "date: 2026/12/31\nend_date: 2027/01/01\nfrom: 23:00\nto: 00:00\ntitle: ") {
+		t.Fatalf("unexpected draft: %q", text)
+	}
+	text = strings.Replace(text, "title: ", "title: Countdown", 1)
+	got, err := parse(text, draft)
+	draft.Title = "Countdown"
+	if err != nil || got != draft {
+		t.Fatalf("edited draft: %+v, %v", got, err)
+	}
+}
+
 func TestClockFormatsAndRounding(t *testing.T) {
 	base := fixture()
 	for _, tc := range []struct{ input, want string }{

@@ -55,6 +55,16 @@ func (m *Model) key(key tea.KeyPressMsg) tea.Cmd {
 		m.vertical(-24)
 	case "end":
 		m.vertical(24)
+	case "i":
+		if key.IsRepeat {
+			break
+		}
+		draft, ok := m.cursor.NewEvent()
+		if !ok {
+			m.notice = "This hour does not exist in the selected time zone."
+			break
+		}
+		return m.edit(createEvent, draft)
 	case "enter":
 		if _, ok := m.current(); ok {
 			m.screen, m.scroll = detailView, 0
@@ -119,10 +129,10 @@ func (m *Model) detailKey(k string) tea.Cmd {
 	case "k", "up":
 		m.scroll = max(0, m.scroll-1)
 	case "e":
-		return m.edit(b.Event)
+		return m.edit(updateEvent, b.Event)
 	case "d":
 		if pending {
-			return m.change(b.Event, true)
+			return m.change(deleteEvent, b.Event)
 		}
 		m.deleting = true
 	}

@@ -53,6 +53,37 @@ func TestWeekPaginationAndLocalDates(t *testing.T) {
 	}
 }
 
+func TestCreateEvent(t *testing.T) {
+	start := time.Date(2026, 12, 23, 23, 0, 0, 0, time.FixedZone("JST", 9*3600))
+	draft := calendar.Event{Title: "打ち合わせ", Description: "メモ", Start: start, End: start.Add(time.Hour)}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/events" || r.Header.Get("If-Match") != "" ||
+			r.Header.Get("Content-Type") != "application/json" {
+			t.Errorf("unexpected insert: %s %s %v", r.Method, r.URL, r.Header)
+		}
+		var body changes
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body.Title != draft.Title || body.Description != draft.Description ||
+			body.Start != (instant{DateTime: "2026-12-23T23:00:00+09:00"}) ||
+			body.End != (instant{DateTime: "2026-12-24T00:00:00+09:00"}) {
+			t.Errorf("insert body: %+v", body)
+		}
+		fmt.Fprint(w, `{"id":"new","etag":"v1"}`)
+	}))
+	defer server.Close()
+	c := Calendar{server.Client(), server.URL + "/events"}
+	got, err := c.Create(t.Context(), draft)
+	want := draft
+	want.ID, want.ETag = "new", "v1"
+	if err != nil || got != want {
+		t.Fatalf("create: %+v, %v", got, err)
+	}
+}
+
 func TestConditionalChanges(t *testing.T) {
 	start := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
 	e := calendar.Event{ID: "single_instance", ETag: `"version1"`, Start: start, End: start.AddDate(0, 0, 1), Title: "edited"}

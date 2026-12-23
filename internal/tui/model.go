@@ -20,6 +20,14 @@ const (
 	detailView
 )
 
+type changeKind int
+
+const (
+	updateEvent changeKind = iota
+	createEvent
+	deleteEvent
+)
+
 type Model struct {
 	ctx              context.Context
 	provider         calendar.Provider
@@ -47,14 +55,15 @@ type fetchedMsg struct {
 	err        error
 }
 type editedMsg struct {
+	kind  changeKind
 	event *calendar.Event
 	saved bool
 	err   error
 }
 type changedMsg struct {
-	event   calendar.Event
-	deleted bool
-	err     error
+	kind  changeKind
+	event calendar.Event
+	err   error
 }
 
 func New(ctx context.Context, provider calendar.Provider, now time.Time) *Model {
@@ -188,7 +197,7 @@ func (m *Model) setEvents(events []calendar.Event) {
 
 // Editor and write commands operate on a snapshot. A late poll cannot
 // replace the selection or its ETag while a change is in progress.
-func (m *Model) edit(event calendar.Event) tea.Cmd {
+func (m *Model) edit(kind changeKind, event calendar.Event) tea.Cmd {
 	m.stopFetch()
 	m.busy = true
 	// Restore the week when the editor releases the terminal, including
@@ -196,11 +205,11 @@ func (m *Model) edit(event calendar.Event) tea.Cmd {
 	m.screen = weekView
 	session := &editor.Session{Original: event}
 	return tea.Exec(session, func(err error) tea.Msg {
-		return editedMsg{event: session.Result, saved: session.Saved, err: err}
+		return editedMsg{kind: kind, event: session.Result, saved: session.Saved, err: err}
 	})
 }
 
-func (m *Model) change(event calendar.Event, deleted bool) tea.Cmd {
+func (m *Model) change(kind changeKind, event calendar.Event) tea.Cmd {
 	m.stopFetch()
 	m.busy = true
 	ctx, provider := m.ctx, m.provider
@@ -208,12 +217,25 @@ func (m *Model) change(event calendar.Event, deleted bool) tea.Cmd {
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		var err error
-		if deleted {
-			err = provider.Delete(ctx, event)
-		} else {
+		switch kind {
+		case createEvent:
+			event, err = provider.Create(ctx, event)
+		case updateEvent:
 			err = provider.Update(ctx, event)
+		case deleteEvent:
+			err = provider.Delete(ctx, event)
 		}
-		return changedMsg{event, deleted, err}
+		return changedMsg{kind: kind, event: event, err: err}
+	}
+}
+
+func (m *Model) returnFromChange(kind changeKind, err error) {
+	m.screen = detailView
+	if kind == createEvent {
+		m.screen = weekView
+	}
+	if err != nil {
+		m.notice = err.Error()
 	}
 }
 
@@ -251,28 +273,27 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case editedMsg:
 		m.busy = false
 		if msg.err != nil || (!msg.saved && msg.event == nil) {
-			m.screen = detailView
-			if msg.err != nil {
-				m.notice = msg.err.Error()
-			}
+			m.returnFromChange(msg.kind, msg.err)
 		} else if msg.event != nil {
-			return m, m.change(*msg.event, false)
+			return m, m.change(msg.kind, *msg.event)
 		}
 	case changedMsg:
 		m.busy = false
 		if msg.err != nil {
-			m.screen = detailView
-			m.notice = msg.err.Error()
+			m.returnFromChange(msg.kind, msg.err)
 			break
 		}
 		m.screen = weekView
-		if msg.deleted {
+		if msg.kind == deleteEvent {
 			m.setEvents(slices.DeleteFunc(m.events, func(e calendar.Event) bool { return e.ID == msg.event.ID }))
 			m.notice = "Event deleted."
 		} else {
 			// Keep the rest of the week visible while the write is confirmed.
 			m.locate(msg.event)
 			m.notice = "Event saved."
+			if msg.kind == createEvent {
+				m.notice = "Event created."
+			}
 			events := slices.DeleteFunc(m.events, func(e calendar.Event) bool { return e.ID == msg.event.ID })
 			m.setEvents(append(events, msg.event))
 		}

@@ -20,6 +20,22 @@ func TestHourCursor(t *testing.T) {
 	}
 }
 
+func TestNewEventAtCursor(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := CursorAt(time.Date(2026, 3, 8, 17, 45, 0, 0, loc))
+	draft, ok := cursor.NewEvent()
+	start := time.Date(2026, 3, 8, 17, 0, 0, 0, loc)
+	if !ok || draft != (Event{Start: start, End: start.Add(time.Hour)}) {
+		t.Fatalf("unexpected draft on a DST transition day: %+v", draft)
+	}
+	if _, ok := cursor.MoveHours(-15).NewEvent(); ok {
+		t.Fatal("created an event at the skipped 02:00 hour")
+	}
+}
+
 func TestEventBlockBoundaries(t *testing.T) {
 	day := time.Date(2026, 12, 23, 0, 0, 0, 0, time.FixedZone("JST", 9*3600))
 	hour := CursorAt(day.Add(10 * time.Hour)).Blocks()

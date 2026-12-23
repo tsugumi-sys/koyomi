@@ -62,6 +62,17 @@ func (c Cursor) Blocks() BlockRange {
 	return BlockRange{First: Block{Day: c.Day, Index: c.Hour * BlocksPerHour}, Count: BlocksPerHour}
 }
 
+// NewEvent starts a one-hour draft at the cursor. A daylight saving
+// transition can skip the selected wall-clock hour.
+func (c Cursor) NewEvent() (Event, bool) {
+	y, m, d := c.Day.Date()
+	start := time.Date(y, m, d, c.Hour, 0, 0, 0, c.Day.Location())
+	if start.Hour() != c.Hour || start.Minute() != 0 || start.Day() != d {
+		return Event{}, false
+	}
+	return Event{Start: start, End: start.Add(time.Hour)}, true
+}
+
 func (c Cursor) MoveDays(days int) Cursor {
 	c.Day = c.Day.AddDate(0, 0, days)
 	return c

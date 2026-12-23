@@ -1,6 +1,6 @@
 # koyomi
 
-koyomi is a terminal calendar for your primary Google Calendar. It shows one week at a time, from Sunday through Saturday. You can search the week, edit existing events in your preferred text editor, and delete events.
+koyomi is a terminal calendar for your primary Google Calendar. It shows one week at a time, from Sunday through Saturday. You can search the week, create and edit events in your preferred text editor, and delete events.
 
 Search results list ongoing events first, followed by upcoming events and then past events. Each group is sorted by start time. For recurring events, edits and deletions apply only to the selected occurrence.
 
@@ -44,13 +44,34 @@ After signing in, run `./koyomi`. The default time zone for viewing and editing 
 ./koyomi --timezone America/New_York
 ```
 
-koyomi fetches the current week at startup and refreshes the displayed week every 10 seconds. It also fetches events immediately when you change weeks, save an edit, or delete an event.
+koyomi fetches the current week at startup and refreshes the displayed week every 10 seconds. It also fetches events immediately when you change weeks, save an event, or delete one.
 
-## Edit events
+### Keyboard shortcuts
 
-koyomi uses `VISUAL`, then `EDITOR`, and falls back to `vi`. For a graphical editor, use an option that waits for the file to close, such as `VISUAL="code --wait" ./koyomi`.
+| Key | Action |
+| --- | --- |
+| `h` / `l` or `←` / `→` | Move to the previous or next day at the same hour. |
+| `j` / `k` or `↓` / `↑` | In the week view, step through timed events in the current hour, then move down or up one hour. |
+| `Tab` | Cycle through events at the cursor, including all-day events. |
+| `t` | Return to today in the week view. |
+| `Space` then `f` | Search the displayed week. |
+| `Enter` | Open the selected event from the week view or search results. |
+| `i` | In the week view, open your editor with a one-hour draft at the cursor, even if the hour is occupied. |
+| `e` | Edit the event from its details view. |
+| `d` twice | Delete the event from Google Calendar while viewing its details. |
+| `Esc` | Return to the week view from search or event details. |
+| `q` | Quit from the week view or event details. |
 
-The editor opens a Markdown file with the date, time, and title in the header and the event description below it.
+## Create and edit events
+
+| Editor setting | How it works |
+| --- | --- |
+| Selection order | koyomi checks `VISUAL`, then `EDITOR`, and falls back to `vi`. |
+| Graphical editors | Use a command that waits for the file to close, such as `VISUAL="code --wait" ./koyomi`. |
+
+### Event fields
+
+Pressing `i` opens a timed event in Markdown. The all-day column below applies when editing an existing all-day event.
 
 ```md
 ---
@@ -62,9 +83,17 @@ title: Planning meeting
 Review the agenda for the day.
 ```
 
-- Dates accept `YYYY/MM/DD` or `MM/DD/YYYY`.
-- Times accept either a 12-hour clock with `am` or `pm`, or a 24-hour clock. koyomi rounds edited times to the nearest 15 minutes, so `5:50pm` becomes `17:45`.
-- For events that cross midnight, add an end date such as `end_date: 2026/01/06`.
-- All-day events omit `from` and `to`. For a multi-day all-day event, set `end_date` to the last day the event includes.
+| Field | Timed events | All-day events | How to fill it in |
+| --- | --- | --- | --- |
+| `date` | Required | Required | Start date in `YYYY/MM/DD` or `MM/DD/YYYY` format. |
+| `end_date` | Required if the event crosses midnight | Required for multi-day events | Otherwise optional. Use the same format as `date`. For all-day events, enter the last day included. |
+| `from` | Required | Omit | Start time in 12-hour (`6:30am`) or 24-hour (`06:30`) format. |
+| `to` | Required | Omit | End time in either format. The event must end after it starts. |
+| `title` | Required | Required | Event name on one line. |
+| Description | Optional | Optional | Write the description below the closing `---`. It can span multiple lines. |
+
+koyomi rounds edited times to the nearest 15 minutes, so `5:50pm` becomes `17:45`.
+
+For an event from 22:00 on January 5 to 02:00 the next morning, use `date: 2026/01/05`, `from: 22:00`, `end_date: 2026/01/06`, and `to: 02:00`. If you press `i` at `23:00`, koyomi sets `end_date` to the next day and `to` to `00:00` automatically.
 
 Save and close the file to update Google Calendar and return to the week view. Close the file without changes to cancel. If validation fails, koyomi adds a comment beginning with `# koyomi:` at the end of the header and reopens the file for corrections.

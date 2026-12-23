@@ -31,6 +31,15 @@ func (c *testCalendar) Week(_ context.Context, sunday time.Time) ([]calendar.Eve
 	return result, nil
 }
 
+func (c *testCalendar) Create(_ context.Context, event calendar.Event) (calendar.Event, error) {
+	if event.ID != "" || event.ETag != "" {
+		return calendar.Event{}, errors.New("new event inherited an existing ID or ETag")
+	}
+	event.ID, event.ETag = "created", "version1"
+	c.events = append(c.events, event)
+	return event, nil
+}
+
 func (c *testCalendar) Update(_ context.Context, event calendar.Event) error {
 	c.updated = event.ID
 	for i, e := range c.events {
@@ -313,6 +322,66 @@ func TestSearchAndDetail(t *testing.T) {
 	press(m, tea.KeyEnter)
 	if m.selected != "5" {
 		t.Fatalf("selected %q", m.selected)
+	}
+}
+
+func TestInsertAndFocusNewEvent(t *testing.T) {
+	for _, occupied := range []bool{false, true} {
+		m, c := fixture(t)
+		if !occupied {
+			press(m, 'j')
+		}
+		cursor, top := m.cursor, m.top
+		before := slices.Clone(c.events)
+		if cmd := press(m, 'i'); cmd == nil || !m.busy || m.screen != weekView {
+			t.Fatal("insert did not open the editor from the week")
+		}
+		draft, _ := cursor.NewEvent()
+		draft.Title = "New event"
+		_, save := m.Update(editedMsg{kind: createEvent, event: &draft, saved: true})
+		if save == nil || !m.busy || m.screen != weekView {
+			t.Fatal("expected a pending create in the week view")
+		}
+		_, reload := m.Update(save())
+		if reload == nil || m.selected != "created" || m.notice != "Event created." {
+			t.Fatalf("new event missing before refresh: %q %q", m.selected, m.notice)
+		}
+		m.Update(reload())
+		card, ok := m.current()
+		if !ok || card.ID != "created" || card.ETag != "version1" || card.Title != draft.Title ||
+			m.screen != weekView || m.cursor != cursor || m.top != top || m.busy {
+			t.Fatalf("lost newly created event on refresh: %+v", card)
+		}
+		if c.updated != "" || len(c.events) != len(before)+1 || !slices.Equal(c.events[:len(before)], before) {
+			t.Fatal("insert changed another event")
+		}
+	}
+}
+
+func TestInsertCancelledOrFailed(t *testing.T) {
+	m, c := fixture(t)
+	cursor, top, selected := m.cursor, m.top, m.selected
+	for _, msg := range []editedMsg{
+		{kind: createEvent},
+		{kind: createEvent, saved: true},
+		{kind: createEvent, err: errors.New("editor failed")},
+	} {
+		press(m, 'i')
+		_, cmd := m.Update(msg)
+		if cmd != nil || m.busy || m.screen != weekView || m.selected != selected || m.cursor != cursor || m.top != top {
+			t.Fatalf("cancelled insert changed the week: %+v", msg)
+		}
+	}
+	press(m, 'i')
+	m.Update(changedMsg{kind: createEvent, err: errors.New("write failed")})
+	if m.busy || m.screen != weekView || m.selected != selected || m.notice != "write failed" || len(c.fetches) != 1 {
+		t.Fatal("failed insert should preserve the week and show the error")
+	}
+	press(m, ' ')
+	press(m, 'f')
+	press(m, 'i')
+	if m.query != "i" || m.busy {
+		t.Fatal("typing i in search should filter results")
 	}
 }
 

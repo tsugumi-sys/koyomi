@@ -131,12 +131,12 @@ func (m *Model) help(width int) string {
 	case searchView:
 		return " ↑↓ Select   Enter Details   Ctrl+U Clear   Esc Back"
 	}
-	help := " h/l Day  j/k Event or hour  PgUp/PgDn Scroll  Enter Details  Space f Search  q Quit"
+	help := " h/l Day  j/k Event or hour  PgUp/PgDn Scroll  i New  Enter Details  Space f Search  q Quit"
 	if ansi.StringWidth(help) > width {
-		help = " hjkl Move  PgUp/PgDn Scroll  Enter Details  Space f Search  q Quit"
+		help = " hjkl Move  PgUp/PgDn Scroll  i New  Enter Details  Space f Search  q Quit"
 	}
 	if ansi.StringWidth(help) > width {
-		return " hjkl Move  ^U/^D Scroll  Enter Open  Space f Find  q"
+		return " hjkl Move  ^U/^D Scroll  i New  Enter Open  Space f  q"
 	}
 	for _, hint := range []string{"  Tab Cycle", "  r Refresh", "  t Today", "  Ctrl+U/D Half page"} {
 		if ansi.StringWidth(help+hint) <= width {
