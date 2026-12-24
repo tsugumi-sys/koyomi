@@ -1,3 +1,4 @@
 /koyomi
+/dist/
 /client_secret*.json
 /credentials.json

@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/go.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build archives, checksums and Homebrew formula
+        run: bash scripts/package-release.sh "$GITHUB_REF_NAME"
+
+      - name: Verify checksums, formula syntax and native binary
+        run: |
+          cd "dist/$GITHUB_REF_NAME"
+          shasum -a 256 -c checksums.txt
+          ruby -c koyomi.rb
+          tar -xzf "koyomi_${GITHUB_REF_NAME#v}_$(go env GOOS)_$(go env GOARCH).tar.gz" koyomi
+          ./koyomi --help
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "dist/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes ./koyomi_*.tar.gz checksums.txt koyomi.rb
+
+  homebrew:
+    needs: release
+    if: github.repository == 'tsugumi-sys/koyomi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      UPDATE_TAP: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+    steps:
+      - name: Report manual update
+        if: env.UPDATE_TAP != 'true'
+        run: echo "Homebrew auto-update is off. Copy koyomi.rb from the release into the tap." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out the Homebrew tap
+        if: env.UPDATE_TAP == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tsugumi-sys/homebrew-tap
+          ref: main
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Update the published formula
+        if: env.UPDATE_TAP == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if [[ -f Formula/koyomi.rb ]]; then
+            current=$(awk -F'"' '/^  version "/ {print $2; exit}' Formula/koyomi.rb)
+            if [[ "$current" == "$(printf '%s\n' "$version" "$current" | sort -V | tail -n 1)" ]]; then
+              echo "The tap already contains koyomi $current."
+              exit 0
+            fi
+          fi
+          mkdir -p Formula
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern koyomi.rb --dir Formula --clobber
+          git add -- Formula/koyomi.rb
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update koyomi to $version" -- Formula/koyomi.rb
+          git push origin HEAD:main

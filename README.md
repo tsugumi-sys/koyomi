@@ -4,12 +4,20 @@ koyomi is a terminal calendar for your primary Google Calendar. It shows one wee
 
 ## How to Use
 
-First, [build koyomi locally](docs/developers.md) and [connect Google Calendar](docs/providers/google.md).
+Install koyomi with Homebrew on macOS or Linux.
 
 ```sh
-./koyomi
-./koyomi --timezone America/New_York
+brew install tsugumi-sys/tap/koyomi
 ```
+
+Then [connect Google Calendar](docs/providers/google.md) and open your calendar.
+
+```sh
+koyomi
+koyomi --timezone America/New_York
+```
+
+If you [build koyomi locally](docs/developers.md), use `./koyomi` in place of `koyomi`.
 
 The default time zone for viewing and editing events is `Asia/Tokyo`. Use `--timezone` to choose another time zone.
 
@@ -39,7 +47,7 @@ Search results list ongoing events first, followed by upcoming events and then p
 
 koyomi checks `VISUAL`, then `EDITOR`, and falls back to `vi`.
 
-For graphical editors, use a command that waits for the file to close. For example, to use VS Code, run `VISUAL="code --wait" ./koyomi`.
+For graphical editors, use a command that waits for the file to close. For example, to use VS Code, run `VISUAL="code --wait" koyomi`.
 
 ### Event fields
 
