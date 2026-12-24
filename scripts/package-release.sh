@@ -26,7 +26,7 @@ for os in darwin linux; do
 
   for arch in arm64 amd64; do
     archive="koyomi_${version}_${os}_${arch}.tar.gz"
-    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o "$work/kym" .
+    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w -X main.version=$tag" -o "$work/kym" .
     COPYFILE_DISABLE=1 tar -czf "$work/$archive" -C "$work" kym
     hash=$(shasum -a 256 "$work/$archive")
     hash=${hash%% *}
@@ -51,6 +51,7 @@ cat >> "$work/koyomi.rb" <<'EOF'
   end
 
   test do
+    assert_equal "kym v#{version}", shell_output("#{bin}/kym --version").strip
     assert_match "kym auth google", shell_output("#{bin}/kym --help")
   end
 end

@@ -10,16 +10,17 @@ koyomi is a small, minimalist terminal calendar with Vim-style keybindings.
 brew install tsugumi-sys/tap/koyomi
 ```
 
-Then, launch koyomi with:
+Check the installed version and launch koyomi.
 
 ```sh
+kym --version
 kym
 ```
 
 ## Connect Calendar
 
-- [Google Calendar](docs/providers/google.md)
-
+- [Google Calendar setup](docs/providers/google.md)
+- [List and disconnect accounts](docs/providers/google.md#manage-saved-accounts) with `kym auth list` and `kym auth remove you@example.com`.
 
 ## Keyboard shortcuts
 
