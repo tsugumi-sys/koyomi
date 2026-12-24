@@ -1,6 +1,6 @@
 # koyomi
 
-koyomi is a terminal calendar for your primary Google Calendar. It shows one week at a time, from Sunday through Saturday. You can search the week, create and edit events in your preferred text editor, and delete events.
+koyomi is a small, minimalist calendar for your terminal.
 
 ## How to Use
 
