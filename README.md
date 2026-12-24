@@ -1,6 +1,8 @@
 # koyomi
 
-koyomi is a small, minimalist calendar for your terminal.
+koyomi is a small, minimalist terminal calendar with Vim-style keybindings.
+
+![Navigating between weeks in koyomi, editing and adding events in Vim, then searching for “print”](demo/kym.gif)
 
 ## How to Use
 

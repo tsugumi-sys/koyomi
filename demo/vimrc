@@ -1,0 +1,18 @@
+" Keep the recording independent of personal plugins, paths and history.
+set nocompatible
+set nomodeline nobackup nowritebackup noswapfile noundofile
+set shortmess+=FI
+set noshowcmd noruler laststatus=2
+let &statusline = '  event.md%=%l/%L  '
+let &fillchars = 'eob: '
+set number numberwidth=5 cursorline
+set ttimeout ttimeoutlen=30
+set background=dark
+highlight LineNr ctermfg=244
+highlight CursorLine cterm=NONE ctermbg=237
+highlight CursorLineNr cterm=bold ctermfg=78
+highlight StatusLine cterm=bold ctermfg=153 ctermbg=236
+highlight Statement cterm=bold ctermfg=111
+highlight Comment ctermfg=245
+syntax match Statement /^\(date\|from\|to\|title\|end_date\):/
+syntax match Comment /^---$/
