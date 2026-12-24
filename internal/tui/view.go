@@ -14,6 +14,26 @@ func ink(index uint8) ansi.Style {
 	return ansi.NewStyle().ForegroundColor(ansi.IndexedColor(index))
 }
 
+func accountInk(number int) ansi.Style {
+	palette := [...]uint8{117, 215, 183, 156, 211, 222}
+	return ink(palette[(number-1)%len(palette)])
+}
+
+func (m *Model) accountName(e calendar.Event) string {
+	if i := m.accountIndex(e.Account); i >= 0 {
+		return singleLine(m.accounts[i].Name)
+	}
+	return ""
+}
+
+func (m *Model) accountLabel(i int) string {
+	name := singleLine(m.accounts[i].Name)
+	if m.accounts[i].Err != nil {
+		name = "Unavailable"
+	}
+	return fmt.Sprintf("[%d] %s", i+1, name)
+}
+
 const cursorColor = 78
 
 var (
@@ -87,6 +107,18 @@ func (m *Model) header(width int) string {
 	if m.loading && ansi.StringWidth(left+right)+11 <= width {
 		right = muted.Styled("Syncing…  ") + right
 	}
+	if len(m.accounts) > 1 {
+		var legend string
+		for i := range m.accounts {
+			legend += "  " + accountInk(i+1).Styled(m.accountLabel(i))
+		}
+		if ansi.StringWidth(left+legend+right)+2 > width {
+			legend = muted.Styled(fmt.Sprintf("  %d accounts", len(m.accounts)))
+		}
+		if ansi.StringWidth(left+legend+right)+2 <= width {
+			left += legend
+		}
+	}
 	return fit(left, width-ansi.StringWidth(right)) + right
 }
 
@@ -100,21 +132,27 @@ func (m *Model) status() string {
 		return accent.Styled(" Press f to search this week.")
 	case m.notice != "":
 		return heading.Styled(" " + singleLine(m.notice))
+	case m.screen == accountView:
+		return accent.Styled(" Choose a calendar for the new event.")
 	case m.problem != "":
 		return red.Styled(" " + singleLine(m.problem))
 	case m.screen == searchView:
-		return muted.Styled(" Filter by title, description, date or time")
+		return muted.Styled(" Filter by title, description, date, time or account")
 	case m.screen == detailView:
 		return muted.Styled(" " + m.sunday.Location().String())
 	}
 	cards := m.candidates()
 	for i, b := range cards {
-		if b.ID != m.selected {
+		if b.Key() != m.selected {
 			continue
 		}
 		count := ""
 		if len(cards) > 1 {
 			count = muted.Styled(fmt.Sprintf("   Tab %d/%d", i+1, len(cards)))
+		}
+		if b.accountNumber > 0 {
+			label := accountInk(b.accountNumber).Styled(" " + m.accountLabel(b.accountNumber-1))
+			return label + count + "   " + heading.Styled(title(b.Event)) + "   " + cursorText.Styled(when(b.Event))
 		}
 		return cursorText.Styled(" "+when(b.Event)) + "   " + heading.Styled(title(b.Event)) + count
 	}
@@ -126,6 +164,8 @@ func (m *Model) status() string {
 
 func (m *Model) help(width int) string {
 	switch m.screen {
+	case accountView:
+		return " j/k Select   Enter Open editor   Esc Cancel"
 	case detailView:
 		return " e Edit   dd Delete   j/k Scroll   Esc Back   q Quit"
 	case searchView:
@@ -174,9 +214,11 @@ func (m *Model) View() tea.View {
 			}
 		case searchView:
 			lines = append(lines, m.searchLines()...)
+		case accountView:
+			lines = append(lines, m.accountLines()...)
 		case detailView:
 			b, _ := m.current()
-			lines = append(lines, panel(detailLines(b.Event, m.width-6), m.width, m.height-3, m.scroll)...)
+			lines = append(lines, panel(m.detailLines(b.Event, m.width-6), m.width, m.height-3, m.scroll)...)
 		}
 		lines = append(lines, inset(m.status()), muted.Styled(inset(m.help(width))))
 		for len(lines) < m.height {
@@ -191,8 +233,13 @@ func (m *Model) View() tea.View {
 	return view
 }
 
-func detailLines(e calendar.Event, width int) []string {
+func (m *Model) detailLines(e calendar.Event, width int) []string {
 	var lines []string
+	if i := m.accountIndex(e.Account); len(m.accounts) > 1 && i >= 0 {
+		for _, s := range strings.Split(ansi.Hardwrap(m.accountLabel(i), width, false), "\n") {
+			lines = append(lines, accountInk(i+1).Styled(s))
+		}
+	}
 	for _, s := range strings.Split(ansi.Hardwrap(title(e), width, false), "\n") {
 		lines = append(lines, heading.Styled(s))
 	}
@@ -208,6 +255,25 @@ func detailLines(e calendar.Event, width int) []string {
 }
 
 func (m *Model) detailHeight() int { return max(1, m.height-5) }
+
+func (m *Model) accountLines() []string {
+	width := m.width - 6
+	list := []string{
+		heading.Styled(fmt.Sprintf("New event   %s %02d:00", m.cursor.Day.Format("2006/01/02 (Mon)"), m.cursor.Hour)),
+		grid.Styled(strings.Repeat("─", width)),
+	}
+	visible := m.detailHeight() - len(list)
+	start := max(0, m.target-visible+1)
+	for i := start; i < min(start+visible, len(m.accounts)); i++ {
+		label := fit(m.accountLabel(i), width-2)
+		if i == m.target {
+			list = append(list, chosen.Styled("> "+label))
+		} else {
+			list = append(list, accountInk(i+1).Styled("  "+label))
+		}
+	}
+	return panel(list, m.width, m.height-3, 0)
+}
 
 func panel(content []string, width, height, offset int) []string {
 	offset = min(offset, max(0, len(content)-(height-2)))
@@ -234,7 +300,7 @@ func (m *Model) searchLines() []string {
 		list = append(list, muted.Styled("No matching events"))
 	} else {
 		selected := min(m.result, len(results)-1)
-		detail = detailLines(results[selected], m.width-left-6)
+		detail = m.detailLines(results[selected], m.width-left-6)
 		visible := m.detailHeight() - len(list)
 		start := max(0, selected-visible+1)
 		for i := start; i < min(start+visible, len(results)); i++ {
@@ -242,6 +308,9 @@ func (m *Model) searchLines() []string {
 			stamp := e.Start.Format("01/02 15:04")
 			if e.AllDay {
 				stamp = e.Start.Format("01/02 All day")
+			}
+			if len(m.accounts) > 1 {
+				stamp = fmt.Sprintf("[%d] %s", m.accountIndex(e.Account)+1, stamp)
 			}
 			label := fit(stamp+"  "+title(e), w-2)
 			if i == selected {

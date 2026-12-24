@@ -18,14 +18,21 @@ const (
 type eventCard struct {
 	calendar.Event
 	calendar.BlockRange
-	lane, lanes int
+	lane, lanes   int
+	accountNumber int
 }
 
 type day struct {
 	allDay, timed []eventCard
 }
 
-func layout(sunday time.Time, events []calendar.Event) [7]day {
+func layout(sunday time.Time, events []calendar.Event, accounts ...calendar.Account) [7]day {
+	numbers := make(map[string]int)
+	if len(accounts) > 1 {
+		for i, account := range accounts {
+			numbers[account.ID] = i + 1
+		}
+	}
 	var days [7]day
 	for i := range days {
 		date := sunday.AddDate(0, 0, i)
@@ -35,7 +42,7 @@ func layout(sunday time.Time, events []calendar.Event) [7]day {
 			if !ok {
 				continue
 			}
-			card := eventCard{Event: e, BlockRange: span}
+			card := eventCard{Event: e, BlockRange: span, accountNumber: numbers[e.Account]}
 			if e.AllDay {
 				d.allDay = append(d.allDay, card)
 			} else {
@@ -43,7 +50,7 @@ func layout(sunday time.Time, events []calendar.Event) [7]day {
 			}
 		}
 		slices.SortFunc(d.timed, func(a, b eventCard) int {
-			return cmp.Or(a.Start.Compare(b.Start), strings.Compare(a.ID, b.ID))
+			return cmp.Or(a.Start.Compare(b.Start), cmp.Compare(a.accountNumber, b.accountNumber), strings.Compare(a.ID, b.ID))
 		})
 		assignLanes(d.timed)
 	}
@@ -92,7 +99,7 @@ func (m *Model) matches() []calendar.Event {
 	var results []calendar.Event
 	terms := strings.Fields(strings.ToLower(m.query))
 	for _, e := range m.events {
-		content := strings.ToLower(e.Title + " " + e.Description + " " + when(e))
+		content := strings.ToLower(e.Title + " " + e.Description + " " + when(e) + " " + m.accountName(e))
 		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(content, term) }) {
 			results = append(results, e)
 		}

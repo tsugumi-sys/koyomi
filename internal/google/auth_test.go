@@ -86,7 +86,8 @@ func testAuthorize(t *testing.T, automatic bool) {
 		t.Fatalf("unexpected browser destination %v", link)
 	}
 	q := link.Query()
-	if q.Get("state") == "" || q.Get("code_challenge_method") != "S256" || q.Get("access_type") != "offline" {
+	if q.Get("state") == "" || q.Get("code_challenge_method") != "S256" || q.Get("access_type") != "offline" ||
+		q.Get("prompt") != "select_account consent" || q.Get("scope") != "openid email https://www.googleapis.com/auth/calendar.events.owned" {
 		t.Fatalf("auth query %v", q)
 	}
 	for _, state := range []string{"mismatch", q.Get("state")} {
@@ -133,7 +134,7 @@ func TestSessionStorage(t *testing.T) {
 	if err != nil || c.ID != "id" || c.Secret != "secret" {
 		t.Fatalf("credentials: %v", err)
 	}
-	s := session{c, &oauth2.Token{AccessToken: "token", RefreshToken: "refresh"}}
+	s := session{credentials: c, Token: &oauth2.Token{AccessToken: "token", RefreshToken: "refresh"}}
 	if err := saveSession(path, s); err != nil {
 		t.Fatal(err)
 	}
@@ -159,12 +160,16 @@ func TestRefreshIsSaved(t *testing.T) {
 	config := c.config()
 	config.Endpoint.TokenURL = server.URL
 	path := filepath.Join(t.TempDir(), "session.json")
-	source := refreshSource{config.TokenSource(t.Context(), &oauth2.Token{RefreshToken: "old"}), c, path}
+	s := session{credentials: c, identity: identity{Subject: "123", Email: "me@example.com"}, Token: &oauth2.Token{RefreshToken: "old"}}
+	if err := saveSession(path, s); err != nil {
+		t.Fatal(err)
+	}
+	source := refreshSource{config.TokenSource(t.Context(), s.Token), s, path}
 	if _, err := source.Token(); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(data), `"refresh_token":"new"`) {
+	saved, err := readSession(path)
+	if err != nil || saved.Token.RefreshToken != "new" || saved.identity != s.identity {
 		t.Fatalf("refresh not persisted: %v", err)
 	}
 }

@@ -3,7 +3,10 @@ package tui
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -18,6 +21,7 @@ const (
 	weekView screen = iota
 	searchView
 	detailView
+	accountView
 )
 
 type changeKind int
@@ -30,7 +34,8 @@ const (
 
 type Model struct {
 	ctx              context.Context
-	provider         calendar.Provider
+	accounts         []calendar.Account
+	target           int
 	width, height    int
 	now, sunday      time.Time
 	events           []calendar.Event
@@ -51,8 +56,11 @@ type Model struct {
 type pollMsg time.Time
 type fetchedMsg struct {
 	generation int
-	events     []calendar.Event
-	err        error
+	weeks      []accountWeek
+}
+type accountWeek struct {
+	events []calendar.Event
+	err    error
 }
 type editedMsg struct {
 	kind  changeKind
@@ -67,9 +75,17 @@ type changedMsg struct {
 }
 
 func New(ctx context.Context, provider calendar.Provider, now time.Time) *Model {
-	m := &Model{ctx: ctx, provider: provider, now: now, width: 80, height: 24}
+	return NewWithAccounts(ctx, []calendar.Account{{Provider: provider}}, now)
+}
+
+func NewWithAccounts(ctx context.Context, accounts []calendar.Account, now time.Time) *Model {
+	m := &Model{ctx: ctx, accounts: accounts, now: now, width: 80, height: 24}
 	m.goTo(now)
 	return m
+}
+
+func (m *Model) accountIndex(id string) int {
+	return slices.IndexFunc(m.accounts, func(a calendar.Account) bool { return a.ID == id })
 }
 
 func (m *Model) goTo(t time.Time) {
@@ -101,12 +117,55 @@ func (m *Model) fetch() tea.Cmd {
 	m.loading = true
 	ctx, cancel := context.WithTimeout(m.ctx, 20*time.Second)
 	m.cancel = cancel
-	generation, sunday, provider := m.generation, m.sunday, m.provider
+	generation, sunday, accounts := m.generation, m.sunday, m.accounts
 	return func() tea.Msg {
 		defer cancel()
-		events, err := provider.Week(ctx, sunday)
-		return fetchedMsg{generation, events, err}
+		weeks := make([]accountWeek, len(accounts))
+		var wg sync.WaitGroup
+		for i, account := range accounts {
+			if account.Err != nil {
+				weeks[i].err = account.Err
+				continue
+			}
+			wg.Go(func() {
+				weeks[i].events, weeks[i].err = account.Provider.Week(ctx, sunday)
+			})
+		}
+		wg.Wait()
+		return fetchedMsg{generation, weeks}
 	}
+}
+
+// Merge in account order, independently of response timing. A failed refresh
+// keeps only that account's previous events for the displayed week.
+func (m *Model) mergeWeeks(weeks []accountWeek) {
+	var events []calendar.Event
+	var failures []error
+	for i, week := range weeks {
+		a := m.accounts[i]
+		if week.err != nil {
+			err := week.err
+			if a.Name != "" {
+				err = fmt.Errorf("%s: %w", a.Name, err)
+			}
+			failures = append(failures, err)
+			for _, e := range m.events {
+				if e.Account == a.ID {
+					events = append(events, e)
+				}
+			}
+			continue
+		}
+		for _, e := range week.events {
+			e.Account = a.ID
+			events = append(events, e)
+		}
+	}
+	m.problem = ""
+	if err := errors.Join(failures...); err != nil {
+		m.problem = err.Error()
+	}
+	m.setEvents(events)
 }
 
 func (m *Model) candidates() []eventCard {
@@ -116,7 +175,7 @@ func (m *Model) candidates() []eventCard {
 
 func (m *Model) current() (eventCard, bool) {
 	for _, card := range m.candidates() {
-		if card.ID == m.selected {
+		if card.Key() == m.selected {
 			return card, true
 		}
 	}
@@ -126,7 +185,7 @@ func (m *Model) current() (eventCard, bool) {
 func (m *Model) focusFirst() {
 	m.selected = ""
 	if cards := m.candidates(); len(cards) > 0 {
-		m.selected = cards[0].ID
+		m.selected = cards[0].Key()
 	}
 }
 
@@ -139,14 +198,14 @@ func (m *Model) stepFocus(step int, wrap bool) bool {
 		cards = append(cards, d.allDay...)
 	}
 	for i, card := range cards {
-		if card.ID == m.selected {
+		if card.Key() == m.selected {
 			next := i + step
 			if wrap {
 				next = (next + len(cards)) % len(cards)
 			} else if next < 0 || next >= len(cards) {
 				return false
 			}
-			m.selected = cards[next].ID
+			m.selected = cards[next].Key()
 			return true
 		}
 	}
@@ -171,12 +230,12 @@ func (m *Model) locate(e calendar.Event) {
 		m.cursor = target
 		m.adjustWeek()
 	}
-	m.selected = e.ID
+	m.selected = e.Key()
 }
 
 func (m *Model) setEvents(events []calendar.Event) {
 	previous, hadSelection := m.current()
-	m.events, m.days = events, layout(m.sunday, events)
+	m.events, m.days = events, layout(m.sunday, events, m.accounts...)
 	b, found := m.current()
 	if !found {
 		if m.screen == detailView {
@@ -210,20 +269,29 @@ func (m *Model) edit(kind changeKind, event calendar.Event) tea.Cmd {
 }
 
 func (m *Model) change(kind changeKind, event calendar.Event) tea.Cmd {
+	i := m.accountIndex(event.Account)
+	if i < 0 || m.accounts[i].Err != nil {
+		m.returnFromChange(kind, errors.New("The selected account is unavailable."))
+		return nil
+	}
 	m.stopFetch()
 	m.busy = true
-	ctx, provider := m.ctx, m.provider
+	ctx, account := m.ctx, m.accounts[i]
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		var err error
 		switch kind {
 		case createEvent:
-			event, err = provider.Create(ctx, event)
+			event, err = account.Provider.Create(ctx, event)
+			event.Account = account.ID
 		case updateEvent:
-			err = provider.Update(ctx, event)
+			err = account.Provider.Update(ctx, event)
 		case deleteEvent:
-			err = provider.Delete(ctx, event)
+			err = account.Provider.Delete(ctx, event)
+		}
+		if err != nil && account.Name != "" {
+			err = fmt.Errorf("%s: %w", account.Name, err)
 		}
 		return changedMsg{kind: kind, event: event, err: err}
 	}
@@ -264,12 +332,7 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 		m.loading = false
-		if msg.err != nil {
-			m.problem = msg.err.Error()
-			break
-		}
-		m.problem = ""
-		m.setEvents(msg.events)
+		m.mergeWeeks(msg.weeks)
 	case editedMsg:
 		m.busy = false
 		if msg.err != nil || (!msg.saved && msg.event == nil) {
@@ -284,8 +347,9 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 		m.screen = weekView
+		m.events = slices.DeleteFunc(m.events, func(e calendar.Event) bool { return e.Key() == msg.event.Key() })
 		if msg.kind == deleteEvent {
-			m.setEvents(slices.DeleteFunc(m.events, func(e calendar.Event) bool { return e.ID == msg.event.ID }))
+			m.setEvents(m.events)
 			m.notice = "Event deleted."
 		} else {
 			// Keep the rest of the week visible while the write is confirmed.
@@ -294,8 +358,7 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.kind == createEvent {
 				m.notice = "Event created."
 			}
-			events := slices.DeleteFunc(m.events, func(e calendar.Event) bool { return e.ID == msg.event.ID })
-			m.setEvents(append(events, msg.event))
+			m.setEvents(append(m.events, msg.event))
 		}
 		return m, m.fetch()
 	case tea.KeyPressMsg:

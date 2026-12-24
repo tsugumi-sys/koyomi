@@ -16,6 +16,19 @@ func (m *Model) key(key tea.KeyPressMsg) tea.Cmd {
 	if k == "q" {
 		return tea.Quit
 	}
+	if m.screen == accountView {
+		switch k {
+		case "esc":
+			m.screen = weekView
+		case "j", "down":
+			m.target = min(m.target+1, len(m.accounts)-1)
+		case "k", "up":
+			m.target = max(m.target-1, 0)
+		case "enter":
+			return m.createDraft()
+		}
+		return nil
+	}
 	if m.screen == detailView {
 		if key.IsRepeat && k == "d" {
 			return nil
@@ -59,12 +72,11 @@ func (m *Model) key(key tea.KeyPressMsg) tea.Cmd {
 		if key.IsRepeat {
 			break
 		}
-		draft, ok := m.cursor.NewEvent()
-		if !ok {
-			m.notice = "This hour does not exist in the selected time zone."
+		if len(m.accounts) > 1 {
+			m.screen = accountView
 			break
 		}
-		return m.edit(createEvent, draft)
+		return m.createDraft()
 	case "enter":
 		if _, ok := m.current(); ok {
 			m.screen, m.scroll = detailView, 0
@@ -76,6 +88,21 @@ func (m *Model) key(key tea.KeyPressMsg) tea.Cmd {
 		return m.fetch()
 	}
 	return nil
+}
+
+func (m *Model) createDraft() tea.Cmd {
+	account := m.accounts[m.target]
+	if account.Err != nil {
+		m.notice = account.Err.Error()
+		return nil
+	}
+	draft, ok := m.cursor.NewEvent()
+	if !ok {
+		m.notice = "This hour does not exist in the selected time zone."
+		return nil
+	}
+	draft.Account = account.ID
+	return m.edit(createEvent, draft)
 }
 
 func (m *Model) horizontal(step int) tea.Cmd {
@@ -106,7 +133,7 @@ func (m *Model) vertical(step int) {
 	if step == -1 {
 		cards := m.days[next.Day.Weekday()].timedAt(next)
 		if len(cards) > 0 {
-			m.selected = cards[len(cards)-1].ID
+			m.selected = cards[len(cards)-1].Key()
 			return
 		}
 	}
@@ -125,7 +152,7 @@ func (m *Model) detailKey(k string) tea.Cmd {
 	case "r":
 		return m.fetch()
 	case "j", "down":
-		m.scroll = min(m.scroll+1, max(0, len(detailLines(b.Event, max(m.width-6, 1)))-m.detailHeight()))
+		m.scroll = min(m.scroll+1, max(0, len(m.detailLines(b.Event, max(m.width-6, 1)))-m.detailHeight()))
 	case "k", "up":
 		m.scroll = max(0, m.scroll-1)
 	case "e":

@@ -19,12 +19,13 @@ import (
 const usage = `📅 koyomi — Your week in Google Calendar
 
 Usage
-  kym [--timezone Asia/Tokyo]   Open the calendar
-  kym auth google               Sign in with Google
+  kym [--timezone Asia/Tokyo]   Show each account's primary calendar
+  kym auth google               Add or reconnect a Google account
 
 🔑 First sign-in
   Set KOYOMI_GOOGLE_CREDENTIALS to the path of your Google desktop
   OAuth client JSON file, then run 'kym auth google'.
+  Repeat for each account you want to display.
 `
 
 func run(args []string) error {
@@ -34,11 +35,7 @@ func run(args []string) error {
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
-		if err := google.Authenticate(ctx, os.Stdout); err != nil {
-			return err
-		}
-		fmt.Println("✅ Signed in with Google. Run 'kym' to open your calendar.")
-		return nil
+		return google.Authenticate(ctx, os.Stdin, os.Stdout)
 	}
 
 	flags := flag.NewFlagSet("kym", flag.ContinueOnError)
@@ -63,11 +60,11 @@ func run(args []string) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	provider, err := google.Open(ctx)
+	accounts, err := google.Open(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = tea.NewProgram(tui.New(ctx, provider, time.Now().In(loc))).Run()
+	_, err = tea.NewProgram(tui.NewWithAccounts(ctx, accounts, time.Now().In(loc))).Run()
 	return err
 }
 
