@@ -17,6 +17,7 @@ func fixture() calendar.Event {
 
 func TestMarkdown(t *testing.T) {
 	base := fixture()
+	base.Account = "work"
 	for _, allDay := range []bool{false, true} {
 		for _, days := range []int{0, 2} {
 			e := base

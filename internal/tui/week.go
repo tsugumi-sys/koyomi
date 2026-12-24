@@ -191,7 +191,7 @@ func allDayCell(events []eventCard, r, width int, selected string) string {
 	extra := ""
 	if r == allDayRows-1 && len(events) > allDayRows {
 		for _, other := range events[r:] {
-			if other.ID == selected {
+			if other.Key() == selected {
 				b = other
 			}
 		}
@@ -200,7 +200,7 @@ func allDayCell(events []eventCard, r, width int, selected string) string {
 			extra = ""
 		}
 	}
-	return blockLine(b, 0, 1, width-len(extra), b.ID == selected, false) + muted.Styled(extra)
+	return blockLine(b, 0, 1, width-len(extra), b.Key() == selected, false) + muted.Styled(extra)
 }
 
 func timedCell(blocks []eventCard, r, width int, selected string, style ansi.Style, fill string) string {
@@ -221,11 +221,11 @@ func timedCell(blocks []eventCard, r, width int, selected string, style ansi.Sty
 		// Prefer the focused event when the column cannot fit all lanes.
 		b := active[0]
 		for _, a := range active {
-			if a.ID == selected {
+			if a.Key() == selected {
 				b = a
 			}
 		}
-		return blockLine(b, r-b.First.Index, b.Count, width, b.ID == selected, fill == cursorRule)
+		return blockLine(b, r-b.First.Index, b.Count, width, b.Key() == selected, fill == cursorRule)
 	}
 	cells := make([]string, lanes)
 	for i := range cells {
@@ -234,7 +234,7 @@ func timedCell(blocks []eventCard, r, width int, selected string, style ansi.Sty
 	}
 	for _, b := range active {
 		w := width*(b.lane+1)/lanes - width*b.lane/lanes
-		cells[b.lane] = blockLine(b, r-b.First.Index, b.Count, w, b.ID == selected, fill == cursorRule)
+		cells[b.lane] = blockLine(b, r-b.First.Index, b.Count, w, b.Key() == selected, fill == cursorRule)
 	}
 	return strings.Join(cells, "")
 }
@@ -265,8 +265,12 @@ func blockText(b eventCard, line, lines, width int) string {
 // events use both rows for text or a single row with brackets.
 func blockLine(b eventCard, line, height, width int, selected, rule bool) string {
 	face, edge := ansi.NewStyle(), eventFrame
+	if b.accountNumber > 0 {
+		face = accountInk(b.accountNumber)
+		edge = face
+	}
 	if selected {
-		face, edge = heading, cursorFrame
+		face, edge = face.Bold(), cursorFrame
 	}
 	gap := ""
 	inner := width - 2

@@ -1,6 +1,6 @@
 # Connect Google Calendar
 
-**We recommend [Personal mode](https://support.google.com/cloud/answer/15544987) for individual use.** Only the Google account that created the app can authorize it. Personal mode requires no OAuth app verification and avoids the seven-day authorization limit that applies to Calendar access in Testing.
+For one account, we recommend [Personal mode](https://support.google.com/cloud/answer/15544987). Only the Google account that created the app can authorize it. Personal mode requires no OAuth app verification and avoids the seven-day authorization limit that applies to Calendar access in Testing. If you already have a Desktop OAuth client that both accounts can use, skip to [Multiple accounts](#multiple-accounts).
 
 1. Sign in with the Google account you use for your calendar and open [Personal mode setup](https://console.cloud.google.com/auth/overview/personal). Create a project or select an existing Personal mode project. Google does not support converting an External or Internal project to Personal mode.
 2. Choose **Desktop app** and create an OAuth client. Select **Download JSON** before closing the dialog.
@@ -18,13 +18,42 @@ koyomi opens Google's sign-in page in your default browser. Grant access within 
 
 Once you sign in, [start koyomi](../../README.md#how-to-use).
 
+## Multiple accounts
+
+Run `kym auth google` for each account. Choose a different account in the browser each time. Start `kym` after signing in to see all primary calendars in one week.
+
+If both accounts can use the same OAuth client, set `KOYOMI_GOOGLE_CREDENTIALS` once and reuse it. Check the project's [OAuth audience](https://support.google.com/cloud/answer/15544987) and enable the [Google Calendar API](https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com). A Google Workspace administrator may need to approve access.
+
+```sh
+export KOYOMI_GOOGLE_CREDENTIALS="$HOME/Downloads/credentials.json"
+kym auth google
+kym auth google
+kym
+```
+
+With separate clients, including Personal mode projects, use the corresponding JSON file for each sign-in.
+
+```sh
+KOYOMI_GOOGLE_CREDENTIALS="$HOME/Downloads/home.json" kym auth google
+KOYOMI_GOOGLE_CREDENTIALS="$HOME/Downloads/work.json" kym auth google
+kym
+```
+
+The environment variable is used only during sign-in. Signing in again updates the saved credentials for that Google account, even if its email address or OAuth client has changed. Restart any open `kym` windows to load the new sessions.
+
+### Upgrading from an earlier version
+
+Your existing login still works. Older versions saved no account ID or email, so the calendar appears as **Previous account**. To give it an email label or switch its OAuth client, sign in to that account again and answer `y` when asked if it matches the previous login. If you are adding a different account, press `Enter` to keep both.
+
 ## Credentials and permissions
 
-koyomi requests the [`calendar.events.owned` scope](https://developers.google.com/workspace/calendar/api/auth) and reads and writes events on your primary calendar only. No application configuration file is required.
+koyomi requests [`openid` and `email`](https://developers.google.com/identity/openid-connect/openid-connect) to identify each account by the verified Google ID token's `sub` claim and display its email address. It uses [`calendar.events.owned`](https://developers.google.com/workspace/calendar/api/auth) to read and write events on each account's primary calendar. No application configuration file is required.
 
-koyomi saves the OAuth client credentials and tokens in a plain-text file with owner-only permissions (`0600`). Keep both this file and the downloaded JSON private and out of version control.
+koyomi saves each account's email address, Google ID, OAuth client credentials and tokens in a separate plain-text file with owner-only permissions (`0600`). Keep these files and the downloaded JSON private and out of version control.
 
-| Platform | Default session file |
+| Platform | Default session directory |
 | --- | --- |
-| macOS | `~/Library/Application Support/koyomi/google.json` |
-| Linux | `~/.config/koyomi/google.json` |
+| macOS | `~/Library/Application Support/koyomi/google/` |
+| Linux | `~/.config/koyomi/google/` |
+
+The original login stays in `google.json` alongside the `google/` directory.

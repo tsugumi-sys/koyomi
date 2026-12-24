@@ -1,4 +1,4 @@
-// Package google connects the primary Google Calendar to koyomi.
+// Package google connects each account's primary Google Calendar to koyomi.
 package google
 
 import (
@@ -14,18 +14,28 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
 )
+
+const calendarScope = "https://www.googleapis.com/auth/calendar.events.owned"
 
 type credentials struct {
 	ID     string `json:"client_id"`
 	Secret string `json:"client_secret"`
 }
 
+type identity struct {
+	Subject string `json:"sub,omitempty"`
+	Email   string `json:"email,omitempty"`
+}
+
 type session struct {
 	credentials
+	identity
 	Token *oauth2.Token `json:"token"`
 }
 
@@ -38,7 +48,7 @@ func (c credentials) config() *oauth2.Config {
 			TokenURL:  "https://oauth2.googleapis.com/token",
 			AuthStyle: oauth2.AuthStyleInParams,
 		},
-		Scopes: []string{"https://www.googleapis.com/auth/calendar.events.owned"},
+		Scopes: []string{"openid", "email", calendarScope},
 	}
 }
 
@@ -90,7 +100,7 @@ func saveSession(path string, s session) error {
 	return os.Rename(file.Name(), path)
 }
 
-func Authenticate(ctx context.Context, out io.Writer) error {
+func Authenticate(ctx context.Context, in io.Reader, out io.Writer) error {
 	c, err := readCredentials()
 	if err != nil {
 		return err
@@ -114,7 +124,19 @@ func Authenticate(ctx context.Context, out io.Writer) error {
 	if token.RefreshToken == "" {
 		return errors.New("Google did not return a refresh token. Run 'kym auth google' again.")
 	}
-	return saveSession(path, session{credentials: c, Token: token})
+	// Google may grant only the identity scopes if Calendar was unchecked.
+	if scope, ok := token.Extra("scope").(string); ok && !slices.Contains(strings.Fields(scope), calendarScope) {
+		return errors.New("Calendar access was not granted. Run 'kym auth google' again and allow Calendar access.")
+	}
+	user, err := tokenIdentity(ctx, token, googleVerifier(ctx, c.ID))
+	if err != nil {
+		return err
+	}
+	if err := saveLogin(path, session{credentials: c, identity: user, Token: token}, in, out); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "✅ Signed in as %s. Run 'kym' to open your calendar.\n", user.Email)
+	return nil
 }
 
 func openBrowser(url string) error {
@@ -156,7 +178,7 @@ func authorize(ctx context.Context, cfg *oauth2.Config, out io.Writer, open func
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	defer server.Close()
-	authURL := cfg.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("prompt", "consent"))
+	authURL := cfg.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("prompt", "select_account consent"))
 	fmt.Fprintln(out, "🔐 Opening Google sign-in in your browser. Grant access within 5 minutes.")
 	// Some launchers wait for the browser to close. Accept the callback immediately.
 	opened := make(chan error, 1)
@@ -182,37 +204,36 @@ func authorize(ctx context.Context, cfg *oauth2.Config, out io.Writer, open func
 
 // ReuseTokenSource serializes refreshes, including the write to disk.
 type refreshSource struct {
-	source      oauth2.TokenSource
-	credentials credentials
-	path        string
+	source  oauth2.TokenSource
+	session session
+	path    string
 }
 
-func (s refreshSource) Token() (*oauth2.Token, error) {
+func (s *refreshSource) Token() (*oauth2.Token, error) {
 	token, err := s.source.Token()
 	if err != nil {
 		return nil, fmt.Errorf("Run 'kym auth google' again. Token refresh failed: %w", err)
 	}
-	if err := saveSession(s.path, session{s.credentials, token}); err != nil {
-		return nil, err
-	}
-	return token, nil
-}
-
-func Open(ctx context.Context) (*Calendar, error) {
-	path, err := sessionPath()
+	// A running calendar may predate a new sign-in in another terminal.
+	// Avoid replacing that login with the previous client's tokens.
+	current, err := readSession(s.path)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if current.credentials != s.session.credentials || current.identity != s.session.identity || current.Token.RefreshToken != s.session.Token.RefreshToken {
+		return nil, errors.New("Google sign-in changed. Restart kym to reload accounts.")
+	}
+	current.Token = token
+	if err := saveSession(s.path, current); err != nil {
 		return nil, err
 	}
-	var s session
-	if json.Unmarshal(data, &s) != nil || s.Token == nil || s.Token.RefreshToken == "" || s.ID == "" || s.Secret == "" {
-		return nil, errors.New("Run 'kym auth google' to sign in first.")
-	}
+	s.session = current
+	return token, nil
+}
+
+func (s session) calendar(ctx context.Context, path string) *Calendar {
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 15 * time.Second})
-	source := refreshSource{s.config().TokenSource(ctx, s.Token), s.credentials, path}
+	source := &refreshSource{s.config().TokenSource(ctx, s.Token), s, path}
 	client := oauth2.NewClient(ctx, oauth2.ReuseTokenSource(s.Token, source))
-	return &Calendar{client: client, endpoint: "https://www.googleapis.com/calendar/v3/calendars/primary/events"}, nil
+	return &Calendar{client: client, endpoint: "https://www.googleapis.com/calendar/v3/calendars/primary/events"}
 }

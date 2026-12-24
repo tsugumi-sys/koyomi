@@ -23,6 +23,8 @@ kym --timezone America/New_York
 
 If you [build koyomi locally](docs/developers.md), use `./kym` in place of `kym`.
 
+To [connect multiple Google accounts](docs/providers/google.md#multiple-accounts), run `kym auth google` once per account and choose the account in your browser. Start `kym` to see their primary calendars together. Each account has a color, and the selected event shows its account in the status line. Use `Tab` to cycle through overlapping events, including separate copies of the same meeting.
+
 The default time zone for viewing and editing events is `Asia/Tokyo`. Use `--timezone` to choose another time zone.
 
 koyomi fetches the current week at startup and refreshes the displayed week every 10 seconds. It also fetches events immediately when you change weeks, save an event, or delete one.
@@ -35,15 +37,15 @@ koyomi fetches the current week at startup and refreshes the displayed week ever
 | `j` / `k` or `↓` / `↑` | In the week view, step through timed events in the current hour, then move down or up one hour. |
 | `Tab` | Cycle through events at the cursor, including all-day events. |
 | `t` | Return to today in the week view. |
-| `Space` then `f` | Search the displayed week. |
+| `Space` then `f` | Search the displayed week by title, description, date, time or account email. |
 | `Enter` | Open the selected event from the week view or search results. |
-| `i` | In the week view, open your editor with a one-hour draft at the cursor, even if the hour is occupied. |
+| `i` | Start a one-hour draft at the cursor, even if the hour is occupied. With multiple accounts, choose a calendar with `j` / `k` and press `Enter` to open the editor. |
 | `e` | Edit the event from its details view. |
 | `d` twice | Delete the event from Google Calendar while viewing its details. |
-| `Esc` | Return to the week view from search or event details. |
+| `Esc` | Return to the week view from search, event details or the calendar picker. |
 | `q` | Quit from the week view or event details. |
 
-Search results list ongoing events first, followed by upcoming events and then past events. Each group is sorted by start time. For recurring events, edits and deletions apply only to the selected occurrence.
+Search results list ongoing events first, followed by upcoming events and then past events. Each group is sorted by start time. Edits and deletions go to the account shown in the event details. For recurring events, they apply only to the selected occurrence.
 
 ## Create and edit events
 
