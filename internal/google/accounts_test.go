@@ -206,3 +206,86 @@ func TestLegacyLogin(t *testing.T) {
 		t.Fatalf("bad session should only affect one account: %v", err)
 	}
 }
+
+func TestListAndRemoveAccounts(t *testing.T) {
+	legacy := temporaryLoginPath(t)
+	t.Setenv("KOYOMI_GOOGLE_CREDENTIALS", "")
+	alice := testLogin("shared", "alice-id", "alice@example.com")
+	bob := testLogin("shared", "bob-id", "bob@example.com")
+	// An upgraded login retains its original path but now has an email.
+	if err := saveSession(legacy, alice); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveLogin(legacy, bob, strings.NewReader(""), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	const want = "Google Calendar  alice@example.com\nGoogle Calendar  bob@example.com\n"
+	if err := ListAccounts(&out); err != nil || out.String() != want {
+		t.Fatalf("expected a provider and email per account, got %q, %v", out.String(), err)
+	}
+	for _, selector := range []string{"", "bob", "bob-id", "../google.json", "other@example.com"} {
+		if err := RemoveAccount(selector); err == nil {
+			t.Errorf("accepted %q", selector)
+		}
+	}
+	if err := RemoveAccount("BOB@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(accountPath(legacy, bob.Subject)); !os.IsNotExist(err) {
+		t.Fatalf("removed login still on disk: %v", err)
+	}
+	if err := RemoveAccount(bob.Email); err == nil {
+		t.Fatal("removed a missing account")
+	}
+	accounts, err := Open(t.Context())
+	if err != nil || len(accounts) != 1 || accounts[0].Name != alice.Email {
+		t.Fatalf("expected only the original account: %v", err)
+	}
+	if err := RemoveAccount(alice.Email); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("upgraded login still on disk: %v", err)
+	}
+}
+
+func TestRemovalRejectsAmbiguousAndInvalidSessions(t *testing.T) {
+	legacy := temporaryLoginPath(t)
+	first := testLogin("shared", "first", "same@example.com")
+	second := testLogin("shared", "second", "SAME@example.com")
+	wrong := testLogin("shared", "wrong", "wrong@example.com")
+	files := map[string]session{
+		accountPath(legacy, first.Subject):            first,
+		accountPath(legacy, second.Subject):           second,
+		accountPath(legacy, "mismatch"):               wrong,
+		accountPath(legacy, "disabled") + ".disabled": testLogin("other", "disabled", "disabled@example.com"),
+	}
+	for path, login := range files {
+		if err := saveSession(path, login); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(legacy, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, selector := range []string{first.Email, wrong.Email, "disabled@example.com"} {
+		if err := RemoveAccount(selector); err == nil {
+			t.Errorf("unexpectedly removed %q", selector)
+		}
+	}
+	var out strings.Builder
+	if err := ListAccounts(&out); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if !strings.Contains(got, first.Email) || !strings.Contains(got, second.Email) ||
+		strings.Count(got, "Unreadable") != 2 || strings.Contains(got, wrong.Email) || strings.Contains(got, "disabled") {
+		t.Errorf("unexpected listing %q", got)
+	}
+	for path := range files {
+		if _, err := os.Stat(path); err != nil {
+			t.Error(err)
+		}
+	}
+}

@@ -23,6 +23,10 @@ func googleVerifier(ctx context.Context, clientID string) *oidc.IDTokenVerifier 
 	return oidc.NewVerifier("https://accounts.google.com", keys, &oidc.Config{ClientID: clientID})
 }
 
+func (i identity) valid() bool {
+	return i.Subject != "" && strings.Contains(i.Email, "@") && strings.IndexFunc(i.Email, unicode.IsControl) < 0
+}
+
 func tokenIdentity(ctx context.Context, token *oauth2.Token, verifier *oidc.IDTokenVerifier) (identity, error) {
 	raw, _ := token.Extra("id_token").(string)
 	if raw == "" {
@@ -33,7 +37,7 @@ func tokenIdentity(ctx context.Context, token *oauth2.Token, verifier *oidc.IDTo
 		return identity{}, fmt.Errorf("Could not verify the Google ID token: %w", err)
 	}
 	var user identity
-	if err := id.Claims(&user); err != nil || user.Subject == "" || user.Email == "" || strings.IndexFunc(user.Email, unicode.IsControl) >= 0 {
+	if err := id.Claims(&user); err != nil || !user.valid() {
 		return identity{}, errors.New("Missing or invalid Google account ID or email address.")
 	}
 	return user, nil
@@ -78,9 +82,22 @@ func saveLogin(legacy string, s session, in io.Reader, out io.Writer) error {
 	return saveSession(path, s)
 }
 
-// Open loads the original login and each independently refreshable session.
-// A bad file should not prevent other calendars from opening.
-func Open(ctx context.Context) ([]calendar.Account, error) {
+type savedLogin struct {
+	path    string
+	session session
+	err     error
+}
+
+func (login savedLogin) name() string {
+	if login.err == nil && login.session.Email == "" {
+		return "Previous account"
+	}
+	return login.session.Email
+}
+
+// Discover the same local sessions for the CLI and the calendar without
+// opening an OAuth client or refreshing any tokens.
+func savedLogins() ([]savedLogin, error) {
 	legacy, err := sessionPath()
 	if err != nil {
 		return nil, err
@@ -96,24 +113,80 @@ func Open(ctx context.Context) ([]calendar.Account, error) {
 			paths = append(paths, filepath.Join(dir, entry.Name()))
 		}
 	}
-	var accounts []calendar.Account
-	var failures []error
+	var logins []savedLogin
 	for _, path := range paths {
 		s, err := readSession(path)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		a := calendar.Account{ID: filepath.Base(path), Name: s.Email, Err: err}
-		if err == nil && path != legacy && (s.Subject == "" || s.Email == "" || path != accountPath(legacy, s.Subject)) {
-			a.Err = fmt.Errorf("Invalid Google account file %s.", a.ID)
+		anonymous := path == legacy && s.identity == (identity{})
+		if err == nil && !anonymous && (!s.identity.valid() || path != legacy && path != accountPath(legacy, s.Subject)) {
+			err = fmt.Errorf("Invalid Google account file %q.", filepath.Base(path))
+			s = session{}
 		}
+		logins = append(logins, savedLogin{path, s, err})
+	}
+	return logins, nil
+}
+
+func ListAccounts(out io.Writer) error {
+	logins, err := savedLogins()
+	if err != nil {
+		return err
+	}
+	if len(logins) == 0 {
+		fmt.Fprintln(out, "No saved Google accounts. Run 'kym auth google' to sign in.")
+	}
+	for _, login := range logins {
+		name := login.name()
+		if login.err != nil {
+			name = fmt.Sprintf("Unreadable session %q", filepath.Base(login.path))
+		}
+		fmt.Fprintf(out, "Google Calendar  %s\n", name)
+	}
+	return nil
+}
+
+// RemoveAccount deletes a local sign-in only when one saved email matches.
+func RemoveAccount(email string) error {
+	if !strings.Contains(email, "@") {
+		return errors.New("Run 'kym auth remove <email>' with a saved email address.")
+	}
+	logins, err := savedLogins()
+	if err != nil {
+		return err
+	}
+	var target string
+	for _, login := range logins {
+		if login.err != nil || !strings.EqualFold(login.session.Email, email) {
+			continue
+		}
+		if target != "" {
+			return errors.New("Multiple Google accounts match that email. No sign-in was removed.")
+		}
+		target = login.path
+	}
+	if target == "" {
+		return errors.New("No matching Google account. Run 'kym auth list' to see saved accounts.")
+	}
+	return os.Remove(target)
+}
+
+// Open loads the original login and each independently refreshable session.
+// A bad file should not prevent other calendars from opening.
+func Open(ctx context.Context) ([]calendar.Account, error) {
+	logins, err := savedLogins()
+	if err != nil {
+		return nil, err
+	}
+	var accounts []calendar.Account
+	var failures []error
+	for _, login := range logins {
+		a := calendar.Account{ID: filepath.Base(login.path), Name: login.name(), Err: login.err}
 		if a.Err != nil {
 			failures = append(failures, a.Err)
 		} else {
-			if a.Name == "" {
-				a.Name = "Previous account"
-			}
-			a.Provider = s.calendar(ctx, path)
+			a.Provider = login.session.calendar(ctx, login.path)
 		}
 		accounts = append(accounts, a)
 	}

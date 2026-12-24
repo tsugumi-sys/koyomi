@@ -6,7 +6,10 @@ Run this command from the repository root with Go 1.26 or later installed.
 
 ```sh
 go build -o kym .
+./kym --version
 ```
+
+Local builds print `kym dev`. The release script embeds the supplied tag, so a package built for `v1.2.3` prints `kym v1.2.3`.
 
 ## Run the checks
 

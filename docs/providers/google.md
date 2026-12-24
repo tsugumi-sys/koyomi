@@ -16,7 +16,7 @@ If the environment variable is already set, run `kym auth google`. When switchin
 
 koyomi opens Google's sign-in page in your default browser. Grant access within five minutes. If the browser fails to launch, open the URL printed in the terminal on the same machine.
 
-Once you sign in, [start koyomi](../../README.md#how-to-use).
+Once you sign in, run `kym` to open your week.
 
 ## Multiple accounts
 
@@ -44,6 +44,25 @@ The environment variable is used only during sign-in. Signing in again updates t
 ### Upgrading from an earlier version
 
 Your existing login still works. Older versions saved no account ID or email, so the calendar appears as **Previous account**. To give it an email label or switch its OAuth client, sign in to that account again and answer `y` when asked if it matches the previous login. If you are adding a different account, press `Enter` to keep both.
+
+## Manage saved accounts
+
+Run `kym auth list` to see the calendar provider and email address for each account saved on this device. This works offline without setting `KOYOMI_GOOGLE_CREDENTIALS`.
+
+```text
+Google Calendar  you@example.com
+Google Calendar  work@example.com
+```
+
+Close any open `kym` windows. To disconnect one account, replace the example address with the address from the list.
+
+```sh
+kym auth remove you@example.com
+```
+
+The command immediately deletes the matching local sign-in. It ignores letter case and refuses to remove anything if the address matches multiple accounts.
+
+Your calendar events and Google's access permissions stay unchanged. To reconnect, run `kym auth google` again. To revoke access at Google, open [your Google account connections](https://myaccount.google.com/connections) for the account you disconnected.
 
 ## Credentials and permissions
 

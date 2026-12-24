@@ -53,6 +53,7 @@ jobs:
           shasum -a 256 -c checksums.txt
           ruby -c koyomi.rb
           tar -xzf "koyomi_${GITHUB_REF_NAME#v}_$(go env GOOS)_$(go env GOARCH).tar.gz" kym
+          test "$(./kym --version)" = "kym $GITHUB_REF_NAME"
           ./kym --help
 
       - name: Upload assets to the published release
