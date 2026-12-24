@@ -4,30 +4,22 @@ koyomi is a small, minimalist terminal calendar with Vim-style keybindings.
 
 ![On-screen keys show how to switch weeks in koyomi, edit and add events in Helix, and search for “print”](demo/kym.gif)
 
-## How to Use
-
-Install koyomi with Homebrew on macOS or Linux.
+## Install
 
 ```sh
 brew install tsugumi-sys/tap/koyomi
 ```
 
-If you installed v0.1.0, run `brew upgrade tsugumi-sys/tap/koyomi`. Starting with v0.2.0, the command is `kym`. Your existing Google sign-in still works.
-
-Before your first launch, [connect Google Calendar](docs/providers/google.md). Run `kym` to open your calendar.
+Then, launch koyomi with:
 
 ```sh
 kym
-kym --timezone America/New_York
 ```
 
-If you [build koyomi locally](docs/developers.md), use `./kym` in place of `kym`.
+## Connect Calendar
 
-To [connect multiple Google accounts](docs/providers/google.md#multiple-accounts), run `kym auth google` once per account and choose the account in your browser. Start `kym` to see their primary calendars together. Each account has a color, and the selected event shows its account in the status line. Use `Tab` to cycle through overlapping events, including separate copies of the same meeting.
+- [Google Calendar](docs/providers/google.md)
 
-The default time zone for viewing and editing events is `Asia/Tokyo`. Use `--timezone` to choose another time zone.
-
-koyomi fetches the current week at startup and refreshes the displayed week every 10 seconds. It also fetches events immediately when you change weeks, save an event, or delete one.
 
 ## Keyboard shortcuts
 
