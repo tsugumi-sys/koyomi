@@ -32,14 +32,28 @@ bash scripts/package-release.sh v0.0.0
 (cd dist/v0.0.0 && shasum -a 256 -c checksums.txt)
 ```
 
-To publish, push a new `vMAJOR.MINOR.PATCH` tag on the commit you want to release. Replace `v0.1.0` with the release version.
+### Publish a release
+
+From the repository root, run the following command after Go CI passes on `main`. Replace `v0.3.1` with a new version. GitHub creates the tag on the remote `main` branch and publishes the release with generated notes in one step.
 
 ```sh
-git tag -a v0.1.0 -m "Release v0.1.0"
-git push origin v0.1.0
+gh release create v0.3.1 --target main --generate-notes
 ```
 
-The [release workflow](../.github/workflows/release.yml) runs Go CI first. If the checks pass, it creates a GitHub release with four `.tar.gz` archives for macOS and Linux on arm64 and amd64, `checksums.txt`, and a Homebrew formula named `koyomi.rb`. Tags with prerelease suffixes such as `v0.1.0-rc.1` skip this workflow.
+If you already pushed the tag, use `gh release create v0.3.1 --verify-tag --generate-notes` instead. This requires the tag to exist on GitHub.
+
+To publish through the GitHub website, follow these steps.
+
+1. Open [Draft a new release](https://github.com/tsugumi-sys/koyomi/releases/new) after Go CI passes on the target commit.
+2. Choose or create a tag in the form `vMAJOR.MINOR.PATCH`, such as `v0.3.1`. For a new tag, select the branch or commit to release.
+3. Enter a title and write or generate the release notes. Leave **Set as a pre-release** unchecked and leave the assets empty.
+4. Click **Publish release**.
+
+Both methods make the release public immediately. The [release workflow](../.github/workflows/release.yml) runs Go CI on the tagged commit, builds and verifies the packages, then attaches four `.tar.gz` archives for macOS and Linux on arm64 and amd64, `checksums.txt`, and `koyomi.rb`. It preserves the title and notes. Follow the [Release run](https://github.com/tsugumi-sys/koyomi/actions/workflows/release.yml) until it finishes.
+
+Pushing a tag alone or saving a draft does not start the workflow. Pre-releases and tags outside the required format (including `v0.3.1-rc.1`) skip packaging and Homebrew updates.
+
+If a job fails, use **Re-run failed jobs** on the same run. Uploads never overwrite existing assets. If an upload stopped partway through, remove only the incomplete set of generated files from the release before retrying. Keep the release and tag.
 
 ### Homebrew tap
 
@@ -47,7 +61,7 @@ The shared [tsugumi-sys/homebrew-tap](https://github.com/tsugumi-sys/homebrew-ta
 
 For automatic updates, add `HOMEBREW_TAP_TOKEN` as an Actions secret in `tsugumi-sys/koyomi`. Use a fine-grained token limited to `tsugumi-sys/homebrew-tap` with **Contents** read and write access. After publishing a release, the `homebrew` job updates the formula on the tap's `main` branch only if the formula is missing or the release is newer.
 
-Without that secret, the workflow still publishes the release. To update the tap manually, run the following commands in a clean `homebrew-tap` checkout. Replace `v0.1.0` with the published tag. Use the formula from the release so the checksums match the published archives.
+Without that secret, the workflow still uploads the release assets. To update the tap manually, run the following commands in a clean `homebrew-tap` checkout. Replace `v0.1.0` with the published tag. Use the formula from the release so the checksums match the published archives.
 
 ```sh
 git pull --ff-only origin main

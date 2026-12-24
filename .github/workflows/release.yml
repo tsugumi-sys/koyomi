@@ -1,14 +1,32 @@
 name: Release
 
 on:
-  push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    if: github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      stable: ${{ steps.tag.outputs.stable }}
+    steps:
+      - name: Check release tag
+        id: tag
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping packaging. Expected a vMAJOR.MINOR.PATCH tag." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   check:
+    needs: version
+    if: needs.version.outputs.stable == 'true'
     uses: ./.github/workflows/go.yml
 
   release:
@@ -37,13 +55,13 @@ jobs:
           tar -xzf "koyomi_${GITHUB_REF_NAME#v}_$(go env GOOS)_$(go env GOARCH).tar.gz" kym
           ./kym --help
 
-      - name: Publish GitHub release
+      - name: Upload assets to the published release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "dist/$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes ./koyomi_*.tar.gz checksums.txt koyomi.rb
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            ./koyomi_*.tar.gz checksums.txt koyomi.rb
 
   homebrew:
     needs: release
