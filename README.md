@@ -2,7 +2,7 @@
 
 koyomi is a small, minimalist terminal calendar with Vim-style keybindings.
 
-![Navigating between weeks in koyomi, editing and adding events in Vim, then searching for “print”](demo/kym.gif)
+![On-screen keys show how to switch weeks in koyomi, edit and add events in Helix, and search for “print”](demo/kym.gif)
 
 ## How to Use
 

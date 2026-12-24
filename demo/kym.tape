@@ -1,6 +1,6 @@
 # Run from the repository root. Only the offline demo is launched.
 Output dist/kym-demo.mp4
-Output demo/kym.gif
+Output dist/kym-demo.gif
 Require go
 Require vim
 Set Shell "bash"

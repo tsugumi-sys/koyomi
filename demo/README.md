@@ -1,5 +1,9 @@
 # Record a koyomi demo
 
+The [project README](../README.md) shows [a demo recorded with asciinema](kym.gif) using Helix and on-screen keystrokes.
+
+## Record the Vim version with VHS
+
 Run these commands from the repository root with Go 1.26+, VHS 2, FFmpeg and Vim installed.
 
 ```sh
@@ -7,7 +11,7 @@ mkdir -p dist
 vhs demo/kym.tape
 ```
 
-The tape writes a 1920 × 1080 video to `dist/kym-demo.mp4` and updates [the GIF](kym.gif) embedded in the [project README](../README.md).
+The tape writes `dist/kym-demo.mp4` and `dist/kym-demo.gif` at 1920 × 1080.
 
 The demo starts on Saturday, December 12, 2026 at 10:00 JST. The regular week view, event editor and search run against 40 fictional events for December 6–19. Each launch starts fresh. No Google credentials or calendar access are needed.
 
