@@ -10,14 +10,16 @@ Install koyomi with Homebrew on macOS or Linux.
 brew install tsugumi-sys/tap/koyomi
 ```
 
-Then [connect Google Calendar](docs/providers/google.md) and open your calendar.
+If you installed v0.1.0, run `brew upgrade tsugumi-sys/tap/koyomi`. Starting with v0.2.0, the command is `kym`. Your existing Google sign-in still works.
+
+Before your first launch, [connect Google Calendar](docs/providers/google.md). Run `kym` to open your calendar.
 
 ```sh
-koyomi
-koyomi --timezone America/New_York
+kym
+kym --timezone America/New_York
 ```
 
-If you [build koyomi locally](docs/developers.md), use `./koyomi` in place of `koyomi`.
+If you [build koyomi locally](docs/developers.md), use `./kym` in place of `kym`.
 
 The default time zone for viewing and editing events is `Asia/Tokyo`. Use `--timezone` to choose another time zone.
 
@@ -47,7 +49,7 @@ Search results list ongoing events first, followed by upcoming events and then p
 
 koyomi checks `VISUAL`, then `EDITOR`, and falls back to `vi`.
 
-For graphical editors, use a command that waits for the file to close. For example, to use VS Code, run `VISUAL="code --wait" koyomi`.
+For graphical editors, use a command that waits for the file to close. For example, to use VS Code, run `VISUAL="code --wait" kym`.
 
 ### Event fields
 

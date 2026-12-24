@@ -103,7 +103,7 @@ func Authenticate(ctx context.Context, out io.Writer) error {
 	defer cancel()
 	token, err := authorize(ctx, c.config(), out, openBrowser)
 	if errors.Is(err, context.DeadlineExceeded) {
-		return errors.New("Sign-in timed out. Run 'koyomi auth google' to try again.")
+		return errors.New("Sign-in timed out. Run 'kym auth google' to try again.")
 	}
 	if errors.Is(err, context.Canceled) {
 		return errors.New("Google sign-in canceled.")
@@ -112,7 +112,7 @@ func Authenticate(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	if token.RefreshToken == "" {
-		return errors.New("Google did not return a refresh token. Run 'koyomi auth google' again.")
+		return errors.New("Google did not return a refresh token. Run 'kym auth google' again.")
 	}
 	return saveSession(path, session{credentials: c, Token: token})
 }
@@ -190,7 +190,7 @@ type refreshSource struct {
 func (s refreshSource) Token() (*oauth2.Token, error) {
 	token, err := s.source.Token()
 	if err != nil {
-		return nil, fmt.Errorf("Run 'koyomi auth google' again. Token refresh failed: %w", err)
+		return nil, fmt.Errorf("Run 'kym auth google' again. Token refresh failed: %w", err)
 	}
 	if err := saveSession(s.path, session{s.credentials, token}); err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ func Open(ctx context.Context) (*Calendar, error) {
 	}
 	var s session
 	if json.Unmarshal(data, &s) != nil || s.Token == nil || s.Token.RefreshToken == "" || s.ID == "" || s.Secret == "" {
-		return nil, errors.New("Run 'koyomi auth google' to sign in first.")
+		return nil, errors.New("Run 'kym auth google' to sign in first.")
 	}
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 15 * time.Second})
 	source := refreshSource{s.config().TokenSource(ctx, s.Token), s.credentials, path}

@@ -5,7 +5,7 @@
 Run this command from the repository root with Go 1.26 or later installed.
 
 ```sh
-go build -o koyomi .
+go build -o kym .
 ```
 
 ## Run the checks
@@ -63,4 +63,5 @@ Once the formula is on the tap's `main` branch, verify the installation.
 ```sh
 brew install tsugumi-sys/tap/koyomi
 brew test tsugumi-sys/tap/koyomi
+kym --help
 ```

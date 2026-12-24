@@ -6,13 +6,13 @@
 2. Choose **Desktop app** and create an OAuth client. Select **Download JSON** before closing the dialog.
 3. Enable the [Google Calendar API](https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com) in the same project.
 
-Set `KOYOMI_GOOGLE_CREDENTIALS` to the path of the downloaded JSON file. Replace the example path with your own. For a local build, use `./koyomi` in place of `koyomi` in these commands.
+Set `KOYOMI_GOOGLE_CREDENTIALS` to the path of the downloaded JSON file. Replace the example path with your own. For a local build, use `./kym` in place of `kym` in these commands.
 
 ```sh
-KOYOMI_GOOGLE_CREDENTIALS="$HOME/Downloads/credentials.json" koyomi auth google
+KOYOMI_GOOGLE_CREDENTIALS="$HOME/Downloads/credentials.json" kym auth google
 ```
 
-If the environment variable is already set, run `koyomi auth google`. When switching OAuth clients, point the variable to the new file and authenticate again.
+If the environment variable is already set, run `kym auth google`. When switching OAuth clients, point the variable to the new file and authenticate again.
 
 koyomi opens Google's sign-in page in your default browser. Grant access within five minutes. If the browser fails to launch, open the URL printed in the terminal on the same machine.
 

@@ -34,8 +34,8 @@ jobs:
           cd "dist/$GITHUB_REF_NAME"
           shasum -a 256 -c checksums.txt
           ruby -c koyomi.rb
-          tar -xzf "koyomi_${GITHUB_REF_NAME#v}_$(go env GOOS)_$(go env GOARCH).tar.gz" koyomi
-          ./koyomi --help
+          tar -xzf "koyomi_${GITHUB_REF_NAME#v}_$(go env GOOS)_$(go env GOARCH).tar.gz" kym
+          ./kym --help
 
       - name: Publish GitHub release
         env:

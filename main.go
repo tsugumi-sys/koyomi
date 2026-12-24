@@ -19,29 +19,29 @@ import (
 const usage = `📅 koyomi — Your week in Google Calendar
 
 Usage
-  koyomi [--timezone Asia/Tokyo]   Open the calendar
-  koyomi auth google               Sign in with Google
+  kym [--timezone Asia/Tokyo]   Open the calendar
+  kym auth google               Sign in with Google
 
 🔑 First sign-in
   Set KOYOMI_GOOGLE_CREDENTIALS to the path of your Google desktop
-  OAuth client JSON file, then run 'koyomi auth google'.
+  OAuth client JSON file, then run 'kym auth google'.
 `
 
 func run(args []string) error {
 	if len(args) > 0 && args[0] == "auth" {
 		if len(args) != 2 || args[1] != "google" {
-			return errors.New("Run 'koyomi auth google' to sign in.")
+			return errors.New("Run 'kym auth google' to sign in.")
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		if err := google.Authenticate(ctx, os.Stdout); err != nil {
 			return err
 		}
-		fmt.Println("✅ Signed in with Google. Run 'koyomi' to open your calendar.")
+		fmt.Println("✅ Signed in with Google. Run 'kym' to open your calendar.")
 		return nil
 	}
 
-	flags := flag.NewFlagSet("koyomi", flag.ContinueOnError)
+	flags := flag.NewFlagSet("kym", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	zone := flags.String("timezone", "Asia/Tokyo", "IANA time zone")
 	if err := flags.Parse(args); err != nil {
@@ -49,10 +49,10 @@ func run(args []string) error {
 			fmt.Print(usage)
 			return nil
 		}
-		return fmt.Errorf("%w. Run 'koyomi --help' for usage.", err)
+		return fmt.Errorf("%w. Run 'kym --help' for usage.", err)
 	}
 	if flags.NArg() != 0 {
-		return errors.New("Unexpected argument. Run 'koyomi --help' for usage.")
+		return errors.New("Unexpected argument. Run 'kym --help' for usage.")
 	}
 	if *zone == "JST" {
 		*zone = "Asia/Tokyo"
@@ -73,7 +73,7 @@ func run(args []string) error {
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "❌ koyomi —", err)
+		fmt.Fprintln(os.Stderr, "❌ kym —", err)
 		os.Exit(1)
 	}
 }

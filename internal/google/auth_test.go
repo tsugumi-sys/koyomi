@@ -121,8 +121,8 @@ func TestSessionStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(t.Context()); err == nil {
-		t.Fatal("accepted missing token")
+	if _, err := Open(t.Context()); err == nil || !strings.Contains(err.Error(), "kym auth google") {
+		t.Fatalf("expected sign-in instructions for missing token, got %v", err)
 	}
 	clientPath := filepath.Join(t.TempDir(), "google.json")
 	if err := os.WriteFile(clientPath, []byte(`{"installed":{"client_id":"id","client_secret":"secret"}}`), 0600); err != nil {

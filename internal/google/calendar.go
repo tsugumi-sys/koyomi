@@ -158,7 +158,7 @@ func (c *Calendar) request(ctx context.Context, method, endpoint, etag string, b
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		return errors.New("Run 'koyomi auth google' to sign in again.")
+		return errors.New("Run 'kym auth google' to sign in again.")
 	}
 	if resp.StatusCode == http.StatusPreconditionFailed {
 		return errors.New("Event changed elsewhere. Press r to refresh.")
