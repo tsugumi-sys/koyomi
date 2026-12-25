@@ -77,6 +77,10 @@ func (m *Model) key(key tea.KeyPressMsg) tea.Cmd {
 			break
 		}
 		return m.createDraft()
+	case "e":
+		if card, ok := m.current(); ok && !key.IsRepeat {
+			return m.edit(updateEvent, card.Event)
+		}
 	case "enter":
 		if _, ok := m.current(); ok {
 			m.screen, m.scroll = detailView, 0

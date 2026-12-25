@@ -19,8 +19,8 @@ func TestFixedHourSpacing(t *testing.T) {
 		for {
 			view := ansi.Strip(m.View().Content)
 			lines := strings.Split(view, "\n")
-			if len(lines) != size[1] || !strings.Contains(view, "Scroll") {
-				t.Fatalf("%v: missing scroll hint or wrong screen height", size)
+			if len(lines) != size[1] || !strings.Contains(view, "Scroll") || !strings.Contains(view, "e Edit") {
+				t.Fatalf("%v: missing scroll or edit hint, or wrong screen height", size)
 			}
 			// Check actual rendered labels, including the lower boundary.
 			top := -1

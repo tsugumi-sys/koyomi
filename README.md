@@ -33,7 +33,7 @@ kym
 | `Space` then `f` | Search the displayed week by title, description, date, time or account email. |
 | `Enter` | Open the selected event from the week view or search results. |
 | `i` | Start a one-hour draft at the cursor, even if the hour is occupied. With multiple accounts, choose a calendar with `j` / `k` and press `Enter` to open the editor. |
-| `e` | Edit the event from its details view. |
+| `e` | Edit the selected event directly from the week view or from its details. |
 | `d` twice | Delete the event from Google Calendar while viewing its details. |
 | `Esc` | Return to the week view from search, event details or the calendar picker. |
 | `q` | Quit from the week view or event details. |
