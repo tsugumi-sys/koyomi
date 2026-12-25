@@ -69,6 +69,28 @@ func TestAccountsKeepIdenticalEventsSeparate(t *testing.T) {
 	}
 }
 
+func TestEditFromWeekUsesFocusedAccount(t *testing.T) {
+	m, home, work := accountFixture(t)
+	press(m, tea.KeyTab)
+	if press(m, 'e') == nil || !m.busy || m.screen != weekView {
+		t.Fatal("expected the editor without details or an account picker")
+	}
+	card, ok := m.current()
+	if !ok || card.Account != "b" || card.ETag != "work-version" {
+		t.Fatal("lost the selected copy of the meeting")
+	}
+	card.Title = "Work review"
+	_, save := m.Update(editedMsg{kind: updateEvent, event: &card.Event, saved: true})
+	_, reload := m.Update(save())
+	m.Update(reload())
+	if home.updated != "" || work.updated != card.ID || work.events[0] != card.Event {
+		t.Fatal("update did not target only the selected account")
+	}
+	if m.busy || m.screen != weekView || m.selected != card.Key() {
+		t.Fatal("save lost the selected meeting")
+	}
+}
+
 func TestChooseAccountForNewEvent(t *testing.T) {
 	m, home, work := accountFixture(t)
 	press(m, 'i')

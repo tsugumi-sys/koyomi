@@ -100,6 +100,9 @@ func TestWeekNavigationAndStaleLoad(t *testing.T) {
 	if m.screen != weekView {
 		t.Fatal("opened details for an empty hour")
 	}
+	if press(m, 'e') != nil || m.busy || m.screen != weekView {
+		t.Fatal("opened an editor for an empty hour")
+	}
 	press(m, tea.KeyUp)
 	if m.selected != "3" {
 		t.Fatalf("up: %s", m.selected)
@@ -416,6 +419,39 @@ func TestMutationsRefetch(t *testing.T) {
 	m.Update(reload())
 	if c.deleted != "3" || len(c.fetches) != 3 || len(m.events) != 0 || m.screen != weekView {
 		t.Fatal("failed to refresh after delete")
+	}
+}
+
+func TestEditFromWeekReturnsToSelection(t *testing.T) {
+	m, c := fixture(t)
+	day := calendar.Midnight(m.now)
+	m.setEvents(append(c.events, calendar.Event{ID: "holiday", AllDay: true, Start: day, End: day.AddDate(0, 0, 1)}))
+	press(m, tea.KeyTab)
+	card, ok := m.current()
+	if !ok || card.ID != "holiday" {
+		t.Fatal("expected to focus the all-day event")
+	}
+	cursor, top := m.cursor, m.top
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e", IsRepeat: true}); cmd != nil || m.busy {
+		t.Fatal("auto-repeat started an edit")
+	}
+	for _, msg := range []editedMsg{{}, {saved: true}, {err: errors.New("editor failed")}} {
+		if press(m, 'e') == nil || !m.busy || m.screen != weekView {
+			t.Fatal("expected to edit directly from the week")
+		}
+		_, cmd := m.Update(msg)
+		if cmd != nil || m.busy || m.screen != weekView || m.cursor != cursor || m.top != top || m.selected != card.Key() {
+			t.Fatalf("edit without a write lost the week selection: %+v", msg)
+		}
+	}
+	if m.notice != "editor failed" || c.updated != "" {
+		t.Fatal("expected an editor error without an update")
+	}
+	press(m, 'e')
+	m.Update(editedMsg{event: &card.Event, saved: true})
+	m.Update(changedMsg{event: card.Event, err: errors.New("write failed")})
+	if m.busy || m.screen != weekView || m.selected != card.Key() || m.notice != "write failed" {
+		t.Fatal("failed update should show the error on the original week")
 	}
 }
 

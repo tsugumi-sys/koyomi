@@ -43,7 +43,7 @@ type Model struct {
 	cursor           calendar.Cursor
 	top              int
 	selected         string
-	screen           screen
+	screen, editFrom screen
 	query            string
 	result, scroll   int
 	leader, deleting bool
@@ -261,7 +261,7 @@ func (m *Model) edit(kind changeKind, event calendar.Event) tea.Cmd {
 	m.busy = true
 	// Restore the week when the editor releases the terminal, including
 	// while the provider is still saving the change.
-	m.screen = weekView
+	m.editFrom, m.screen = m.screen, weekView
 	session := &editor.Session{Original: event}
 	return tea.Exec(session, func(err error) tea.Msg {
 		return editedMsg{kind: kind, event: session.Result, saved: session.Saved, err: err}
@@ -298,9 +298,13 @@ func (m *Model) change(kind changeKind, event calendar.Event) tea.Cmd {
 }
 
 func (m *Model) returnFromChange(kind changeKind, err error) {
-	m.screen = detailView
-	if kind == createEvent {
+	switch kind {
+	case updateEvent:
+		m.screen = m.editFrom
+	case createEvent:
 		m.screen = weekView
+	case deleteEvent:
+		m.screen = detailView
 	}
 	if err != nil {
 		m.notice = err.Error()
